@@ -398,7 +398,7 @@ private:
     int pickFreePad(int devIndex);
     void resolveJoysticks(const std::string* guid, const int* index, int* dev);
     void assignJoystick(int pad, int devIndex);
-    void autoFillPad(int pad, int devIndex, bool assigned);
+    void autoFillPad(int pad, int devIndex, bool assigned, bool converted = false);
     static bool fillMappingFromController(int devIndex, int* map);
     void saveAutoMapping(int pad, int joyIndex, bool mappingChanged);
     std::vector<SDL_JoystickID> knownJoysticks;
@@ -409,6 +409,11 @@ private:
     bool padHasGUID[numPads];
     // controller set to "(none)" by the user: never auto-assigned (JoystickGUID = "none")
     bool padKeepEmpty[numPads];
+    // joystick mappings use the XInput driver's axis order (LX LY LT RX RY RT), config key
+    // JoystickAxes = "xinput". Older mappings (RawInput order LX LY RX RY LT RT) are converted
+    // the first time the pad has an XInput device.
+    bool padAxesXInput[numPads];
+    bool migrateAxisLayout(int pad, int devIndex);
     // same controller model: bus, vendor and product only. The rest of an SDL GUID (name CRC,
     // version, driver) changes between SDL versions and input backends.
     static bool sameModel(const SDL_JoystickGUID& a, const SDL_JoystickGUID& b);

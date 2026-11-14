@@ -105,7 +105,7 @@ void EmuInstance::inputInit()
     joyInputMask = kAllReleased;
     inputMask = kAllReleased;
     knownJoysticks.clear();
-    for (int i = 0; i < numPads; i++) { padHasGUID[i] = false; padKeepEmpty[i] = false; }
+    for (int i = 0; i < numPads; i++) { padHasGUID[i] = false; padKeepEmpty[i] = false; padAxesXInput[i] = false; }
 
     // positional face buttons (SDL "A" = bottom) on every controller, so the
     // auto-mapping below always puts DS A on the right, B on the bottom, etc.
@@ -194,6 +194,7 @@ void EmuInstance::inputLoadConfig()
         bool used = (p == 0) || multiController;
         padGUID[p] = used ? cfg.GetString("JoystickGUID") : "";
         padIndex[p] = used ? cfg.GetInt("JoystickID") : -1;
+        padAxesXInput[p] = (cfg.GetString("JoystickAxes") == "xinput");
         padKeepEmpty[p] = (padGUID[p] == "none");
         if (padKeepEmpty[p]) { padGUID[p].clear(); padIndex[p] = -1; }
         padHasGUID[p] = !padGUID[p].empty();
@@ -227,7 +228,47 @@ void EmuInstance::inputLoadConfig()
     }
 
     setJoystick(dev0);
+
+    // convert older axis mappings of pads that now have an XInput device (GUI thread: save directly)
+    bool save = false;
+    for (int p = 0; p < numPads; p++)
+    {
+        if (padDev[p] < 0 || !migrateAxisLayout(p, padDev[p])) continue;
+        Config::Table cfg = (p == 0) ? localCfg : localCfg.GetTable("Pad" + std::to_string(p+1));
+        Config::Table jcfg = cfg.GetTable("Joystick");
+        const int* map = getPadJoyMapping(p);
+        for (int i = 0; i < numButtons; i++) jcfg.SetInt(buttonNames[i], map[i]);
+        if (p == 0)
+            for (int i = 0; i < HK_MAX; i++) jcfg.SetInt(hotkeyNames[i], hkJoyMapping[i]);
+        cfg.SetString("JoystickAxes", "xinput");
+        save = true;
+    }
+    if (save) Config::Save();
+
     SDL_UnlockMutex(joyMutex.get());
+}
+
+bool EmuInstance::migrateAxisLayout(int pad, int devIndex)
+{
+    // only devices handled by SDL's XInput driver use the new order
+    const char* path = SDL_JoystickPathForIndex(devIndex);
+    if (padAxesXInput[pad] || !path || strncmp(path, "XInput#", 7) != 0) return false;
+    padAxesXInput[pad] = true;
+
+    // RawInput axis -> XInput driver axis: RX 2->3, RY 3->4, LT 4->2
+    static const int remap[16] = {0, 1, 3, 4, 2, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+    auto conv = [](int& v)
+    {
+        if (v == -1 || !(v & 0x10000)) return;
+        int a = (v >> 24) & 0xF;
+        v = (v & ~(0xF << 24)) | (remap[a] << 24);
+    };
+    int* map = (pad == 0) ? joyMapping : extPads[pad-1].joyMapping;
+    for (int i = 0; i < numButtons; i++) conv(map[i]);
+    if (pad == 0)
+        for (int i = 0; i < HK_MAX; i++) conv(hkJoyMapping[i]);
+    Platform::Log(Platform::LogLevel::Info, "Controller %d: joystick axis mappings converted to the XInput order\n", pad + 1);
+    return true;
 }
 
 void EmuInstance::resolveJoysticks(const std::string* guid, const int* index, int* dev)
@@ -543,10 +584,11 @@ void EmuInstance::assignJoystick(int pad, int devIndex)
     padLastGUID[pad] = SDL_JoystickGetGUID(getPadJoystick(pad));
     padHasGUID[pad] = true;
 
-    autoFillPad(pad, devIndex, true);
+    bool converted = migrateAxisLayout(pad, devIndex);
+    autoFillPad(pad, devIndex, true, converted);
 }
 
-void EmuInstance::autoFillPad(int pad, int devIndex, bool assigned)
+void EmuInstance::autoFillPad(int pad, int devIndex, bool assigned, bool converted)
 {
     // fill the mappings only when this pad has no joystick mapping at all
     int* map = (pad == 0) ? joyMapping : extPads[pad-1].joyMapping;
@@ -565,8 +607,8 @@ void EmuInstance::autoFillPad(int pad, int devIndex, bool assigned)
         }
     }
 
-    if (filled || assigned)
-        saveAutoMapping(pad, devIndex, filled);
+    if (filled || assigned || converted)
+        saveAutoMapping(pad, devIndex, filled || converted);
 }
 
 void EmuInstance::saveAutoMapping(int pad, int joyIndex, bool mappingChanged)
@@ -582,9 +624,15 @@ void EmuInstance::saveAutoMapping(int pad, int joyIndex, bool mappingChanged)
     std::string guid = getPadJoystickGUID(pad);
 
     // config + dialog live in the GUI thread
-    QMetaObject::invokeMethod(mainWindow, [this, pad, joyIndex, map, guid]()
+    bool xinputAxes = padAxesXInput[pad];
+    QMetaObject::invokeMethod(mainWindow, [this, pad, joyIndex, map, guid, xinputAxes]()
     {
         Config::Table& instcfg = getLocalConfig();
+        if (xinputAxes)
+        {
+            Config::Table padcfg = (pad == 0) ? instcfg : instcfg.GetTable("Pad" + std::to_string(pad + 1));
+            padcfg.SetString("JoystickAxes", "xinput");
+        }
         if (!guid.empty())
         {
             // keep the controller on this pad from now on

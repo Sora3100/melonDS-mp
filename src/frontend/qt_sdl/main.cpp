@@ -335,6 +335,10 @@ int main(int argc, char** argv)
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 
     SDL_SetHint(SDL_HINT_APP_NAME, "melonDS");
+    // XInput pads through SDL's XInput driver: they are listed in XInput slot order (the order
+    // they were plugged in, LED 1-4) and report their real slot as player index. The RawInput
+    // driver lists them in device-path order and only learns the slot after input arrives.
+    SDL_SetHint(SDL_HINT_JOYSTICK_RAWINPUT, "0");
 
     if (SDL_Init(SDL_INIT_HAPTIC) < 0)
     {

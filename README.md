@@ -34,6 +34,9 @@ games) can read from the emulated DS.
   * a joystick selector per controller with an **Auto-fill** button that fills the joystick
     mappings from SDL's game controller database, and an **Unbind all** button that sets every
     mapping on the page shown (keyboard or joystick) to *None*.
+* **Plug order**: Xbox-style (XInput) pads go through SDL's XInput driver, so they are numbered in
+  the order they were plugged in (XInput slot / LED 1-4): on a fresh config the first pad is
+  Controller 1, the second Controller 2, and so on.
 * **Hotplug**: a newly connected joystick goes to a free controller: one reserved for its model
   (saved in the config, or last unplugged from it), else the one matching its player slot
   (XInput LED 3 → Controller 3), else the first free one. A controller that is reserved for a
@@ -43,7 +46,9 @@ games) can read from the emulated DS.
   A = right, B = bottom, X = top, Y = left).
 * Controllers are remembered by model (bus, vendor and product from the SDL GUID in `JoystickGUID`)
   plus device number, so identical pads stay apart; `JoystickGUID = "none"` keeps a controller
-  empty. A joystick is never given to two controllers: choosing it for one controller removes it
+  empty. `JoystickAxes = "xinput"` marks mappings that use the XInput driver's axis order
+  (LX, LY, LT, RX, RY, RT); older mappings (RawInput order LX, LY, RX, RY, LT, RT) are converted
+  automatically the first time the pad is connected as an XInput device. A joystick is never given to two controllers: choosing it for one controller removes it
   from the other.
 * **Toggles** at the top of the DS keypad tab: *Extended buttons* and *Multiple controllers*
   (both on by default). With both off, melonDS behaves exactly like upstream.
@@ -193,9 +198,8 @@ cmake --build build-static
 ```
 
 `build-static/melonDS.exe` then only needs Windows' own DLLs. For the DLL build, ship a real SDL2.dll (same source,
-`-DSDL_SHARED=ON`) rather than MSYS2's sdl2-compat: under SDL3 the XInput axis order is
-LX, LY, LT, RX, RY, RT instead of SDL2's LX, LY, RX, RY, LT, RT, so saved axis mappings would point at the
-wrong axes. MSYS2's static libarchive expects
+`-DSDL_SHARED=ON`) rather than MSYS2's sdl2-compat, which runs on SDL3 and behaves differently
+(device order, GUIDs, hints). MSYS2's static libarchive expects
 zlib import pointers; `mingw_static_zlib.c` provides them in static MinGW builds.
 
 ### Test homebrew
