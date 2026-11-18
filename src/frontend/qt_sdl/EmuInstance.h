@@ -172,7 +172,7 @@ public:
     // live joystick mapping of a pad (numButtons entries)
     const int* getPadJoyMapping(int pad) { return pad == 0 ? joyMapping : extPads[pad-1].joyMapping; }
     // fills a 24-entry joystick mapping from SDL's controller database (false if unknown device)
-    static bool autoMapController(int devIndex, int* map) { return fillMappingFromController(devIndex, map); }
+    static bool autoMapController(int devIndex, int* map, bool stickAsDpad) { return fillMappingFromController(devIndex, map, stickAsDpad); }
     std::shared_ptr<SDL_mutex> getJoyMutex() { return joyMutex; }
 
     void touchScreen(int x, int y);
@@ -399,7 +399,7 @@ private:
     void resolveJoysticks(const std::string* guid, const int* index, int* dev);
     void assignJoystick(int pad, int devIndex);
     void autoFillPad(int pad, int devIndex, bool assigned, bool converted = false);
-    static bool fillMappingFromController(int devIndex, int* map);
+    static bool fillMappingFromController(int devIndex, int* map, bool stickAsDpad = false);
     void saveAutoMapping(int pad, int joyIndex, bool mappingChanged);
     std::vector<SDL_JoystickID> knownJoysticks;
     int cpuOverclock = 100;        // ARM9 clock in percent (100-1000)

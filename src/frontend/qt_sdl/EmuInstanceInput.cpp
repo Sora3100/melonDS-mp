@@ -515,7 +515,7 @@ static int bindToMapping(const SDL_GameControllerButtonBind& b, int axisdir)
     }
 }
 
-bool EmuInstance::fillMappingFromController(int devIndex, int* map)
+bool EmuInstance::fillMappingFromController(int devIndex, int* map, bool stickAsDpad)
 {
     if (!SDL_IsGameController(devIndex)) return false;
     SDL_GameController* gc = SDL_GameControllerOpen(devIndex);
@@ -557,6 +557,21 @@ bool EmuInstance::fillMappingFromController(int devIndex, int* map)
     map[21] = axis(SDL_CONTROLLER_AXIS_RIGHTX, 1);
     map[22] = axis(SDL_CONTROLLER_AXIS_RIGHTY, 1);
     map[23] = axis(SDL_CONTROLLER_AXIS_RIGHTY, 0);
+
+    if (stickAsDpad)
+    {
+        // d-pad directions also on the left stick: one mapping holds the hat/button in the low
+        // 16 bits and the axis in the upper bits, either one presses the key
+        const int stick[4] = {16, 17, 18, 19}; // LS right, left, up, down -> DS right, left, up, down
+        for (int d = 0; d < 4; d++)
+        {
+            int dp = map[4 + d], st = map[stick[d]];
+            if (st == -1 || !(st & 0x10000)) continue;     // stick not an axis
+            if (dp == -1) { map[4 + d] = st; continue; }
+            if (dp & 0x10000) continue;                    // d-pad itself is an axis: keep it
+            map[4 + d] = (dp & 0xFFFF) | (st & ~0xFFFF);
+        }
+    }
 
     SDL_GameControllerClose(gc);
 
@@ -600,7 +615,7 @@ void EmuInstance::autoFillPad(int pad, int devIndex, bool assigned, bool convert
     if (empty)
     {
         int newmap[numButtons];
-        if (fillMappingFromController(devIndex, newmap))
+        if (fillMappingFromController(devIndex, newmap, !extendedButtons))
         {
             memcpy(map, newmap, sizeof(newmap));
             filled = true;

@@ -160,7 +160,8 @@ private:
     int padJoystickOrig[pad_num];
     QCheckBox* chkExtended;
     QCheckBox* chkMulti;
-    QTabWidget* padTabs;
+    QComboBox* padSelect;
+    QStackedWidget* padPages;
     QList<QWidget*> extWidgets;
     void applyToggles();
     QList<class JoyMapButton*> padJoyButtons[pad_num];

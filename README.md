@@ -28,11 +28,13 @@ games) can read from the emulated DS.
   the **left and right analog sticks**, with real analog values for sticks and triggers.
 * **Up to 8 controllers**, each with its own keyboard mappings, joystick mappings and joystick.
 * **Reworked input dialog** (*Config → Input and hotkeys → DS keypad*):
-  * tabs on the left for **Controller 1-8**;
+  * a **Controller 1-8** dropdown in front of the toggles (locked to Controller 1 while
+    *Multiple controllers* is off);
   * L2/R2 above L/R, the left stick (L3 in the middle) under the d-pad, the right stick
     (R3 in the middle) under the face buttons;
   * a joystick selector per controller with an **Auto-fill** button that fills the joystick
-    mappings from SDL's game controller database, and an **Unbind all** button that sets every
+    mappings from SDL's game controller database (with *Extended buttons* off, the d-pad keys
+    get both the d-pad and the left stick), and an **Unbind all** button that sets every
     mapping on the page shown (keyboard or joystick) to *None*.
 * **Plug order**: Xbox-style (XInput) pads go through SDL's XInput driver, so they are numbered in
   the order they were plugged in (XInput slot / LED 1-4): on a fresh config the first pad is

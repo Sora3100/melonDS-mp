@@ -347,7 +347,8 @@ QWidget* InputConfigDialog::buildPadPage(int pad)
         int map[keypad_num];
         auto mutex = emuInstance->getJoyMutex();
         SDL_LockMutex(mutex.get());
-        bool ok = EmuInstance::autoMapController(id, map);
+        // without the extended buttons the left stick also drives the d-pad
+        bool ok = EmuInstance::autoMapController(id, map, !chkExtended->isChecked());
         SDL_UnlockMutex(mutex.get());
         if (!ok)
         {
@@ -424,6 +425,11 @@ void InputConfigDialog::setupKeypadPage()
     Config::Table& instcfg = emuInstance->getLocalConfig();
 
     QHBoxLayout* toggles = new QHBoxLayout();
+    padSelect = new QComboBox();
+    for (int p = 0; p < pad_num; p++)
+        padSelect->addItem(QString("Controller %1").arg(p + 1));
+    toggles->addWidget(padSelect);
+    toggles->addSpacing(20);
     chkExtended = new QCheckBox("Extended buttons (L2/R2, L3/R3, analog sticks)");
     chkExtended->setToolTip("Reports the extra inputs in the reserved KEYINPUT/EXTKEYIN bits and in the multi-pad block at 0x04FFF000");
     chkExtended->setChecked(instcfg.GetBool("ExtendedButtons"));
@@ -435,16 +441,15 @@ void InputConfigDialog::setupKeypadPage()
     toggles->addWidget(chkMulti);
     toggles->addStretch(1);
 
-    padTabs = new QTabWidget();
-    padTabs->setTabPosition(QTabWidget::West);
-
+    padPages = new QStackedWidget();
     for (int p = 0; p < pad_num; p++)
-        padTabs->addTab(buildPadPage(p), QString("Controller %1").arg(p + 1));
+        padPages->addWidget(buildPadPage(p));
+    connect(padSelect, QOverload<int>::of(&QComboBox::currentIndexChanged), padPages, &QStackedWidget::setCurrentIndex);
 
     QVBoxLayout* v = new QVBoxLayout();
     v->setContentsMargins(4, 4, 4, 4);
     v->addLayout(toggles);
-    v->addWidget(padTabs);
+    v->addWidget(padPages);
     ui->tabInput->setLayout(v);
 
     connect(chkExtended, &QCheckBox::toggled, this, [this]() { applyToggles(); });
@@ -460,11 +465,9 @@ void InputConfigDialog::applyToggles()
     for (QWidget* w : extWidgets)
         w->setVisible(ext);
 
-    if (!multi) padTabs->setCurrentIndex(0);
-    for (int p = 1; p < pad_num; p++)
-        padTabs->setTabVisible(p, multi);
-    // a single controller doesn't need the side tabs at all
-    padTabs->tabBar()->setVisible(multi);
+    // a single controller: only controller 1 can be picked
+    if (!multi) padSelect->setCurrentIndex(0);
+    padSelect->setEnabled(multi);
 }
 
 void InputConfigDialog::populatePage(QWidget* page,
