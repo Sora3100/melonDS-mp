@@ -204,6 +204,12 @@ cmake --build build-static
 (device order, GUIDs, hints). MSYS2's static libarchive expects
 zlib import pointers; `mingw_static_zlib.c` provides them in static MinGW builds.
 
+### GitHub Actions builds
+
+Nothing builds on its own. On GitHub: **Actions** tab, **Build everything**, **Run workflow**. That builds
+Windows, macOS, Ubuntu/AppImage and BSD like the original repo; the workflows named after one platform
+build only that one. Finished files are under **Artifacts** on the run's page.
+
 ### Test homebrew
 
 [`homebrew/mpadtest`](./homebrew/mpadtest) is a small bare-metal test ROM (no libnds needed) that

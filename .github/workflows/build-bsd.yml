@@ -1,13 +1,9 @@
 name: BSD
 
+# Never runs by itself: started from the Actions tab, or by "Build everything" (build-all.yml).
 on:
-  push:
-    branches:
-      - master
-      - ci/*
-  pull_request:
-    branches:
-      - master
+  workflow_dispatch:
+  workflow_call:
 
 env:
   MELONDS_GIT_BRANCH: ${{ github.ref }}

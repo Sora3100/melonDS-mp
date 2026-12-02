@@ -250,6 +250,7 @@ void EmuInstance::inputLoadConfig()
 
 bool EmuInstance::migrateAxisLayout(int pad, int devIndex)
 {
+#if SDL_VERSION_ATLEAST(2, 24, 0)
     // only devices handled by SDL's XInput driver use the new order
     const char* path = SDL_JoystickPathForIndex(devIndex);
     if (padAxesXInput[pad] || !path || strncmp(path, "XInput#", 7) != 0) return false;
@@ -269,6 +270,10 @@ bool EmuInstance::migrateAxisLayout(int pad, int devIndex)
         for (int i = 0; i < HK_MAX; i++) conv(hkJoyMapping[i]);
     Platform::Log(Platform::LogLevel::Info, "Controller %d: joystick axis mappings converted to the XInput order\n", pad + 1);
     return true;
+#else
+    // no device paths in older SDL (Ubuntu 22.04); the XInput driver is Windows only anyway
+    return false;
+#endif
 }
 
 void EmuInstance::resolveJoysticks(const std::string* guid, const int* index, int* dev)
