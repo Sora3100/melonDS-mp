@@ -172,6 +172,8 @@ CF000000 SSSSSSSS
   it and keeps the contents. It is freed on reset and stored in savestates (states without it
   still load).
 * The allocated size is also reported at `0x04FFF00C` in the multi-pad block (0 = none).
+* Cheats skip writes of values that main RAM, WRAM or the cheat memory already holds, so code that
+  long codes rewrite every frame isn't thrown out and recompiled by the JIT each frame.
 
 Example: allocate 64 KB, copy a function (`mov r0,#0x42 ; bx lr`) and two data words to the start:
 
